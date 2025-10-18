@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Patient Registration</title>
+    <style>
+        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { margin: 0; background-color: #f4f4f4; min-height: 100vh; }
+        .page-content { margin-left: 240px; transition: margin 0.2s; padding: 28px; }
+        .container { max-width: 920px; margin: 0 auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.06); }
+        h1 { margin:0 0 12px; color:#111827; font-size:20px; }
+        form .form-row { display:flex; gap:12px; margin-bottom:12px; }
+        .form-group { flex:1; display:flex; flex-direction:column; }
+        label { font-weight:600; margin-bottom:6px; color:#374151; font-size:13px; }
+        input[type="text"], input[type="date"], input[type="number"], select, textarea {
+            padding:10px; border:2px solid #1f1e1c; border-radius:6px; background:#fcffff;
+            transition:border-color .2s, box-shadow .2s;
+        }
+        input:focus, select:focus, textarea:focus { outline:none; border-color:#3b82f6; box-shadow:0 0 0 4px rgba(59,130,246,0.12); }
+        .button-group { display:flex; gap:10px; margin-top:14px; }
+        .action-btn { background-color:#3b82f6; color:white; padding:10px 14px; border:none; border-radius:6px; cursor:pointer; }
+        .action-btn:hover { background:#2563eb; }
+        .secondary-btn { background:#e5e7eb; color:#111827; padding:10px 14px; border-radius:6px; border:none; cursor:pointer; }
+        .error { color:#dc2626; font-size:12px; margin-top:6px; display:block; }
+        /* small table for selected tests */
+        .selected-tests { width:100%; border-collapse:collapse; margin-top:12px; }
+        .selected-tests th, .selected-tests td { text-align:left; padding:8px; border-bottom:1px solid #e6e6e6; }
+        .remove-btn { background:#ef4444; color:#fff; border:none; padding:6px 8px; border-radius:6px; cursor:pointer; }
+        .autocomplete-dropdown { position:relative; }
+        .autocomplete-list { position:absolute; left:0; right:0; z-index:50; background:#fff; border:1px solid #d1d5db; border-radius:6px; max-height:220px; overflow:auto; box-shadow:0 8px 18px rgba(0,0,0,0.08); }
+        .autocomplete-item { padding:8px 10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+        .autocomplete-item:hover, .autocomplete-item.focused { background:#f3f4f6; }
+        /* Sidebar styles (copied from login) */
+        .global-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: linear-gradient(180deg,#0f172a,#0b1220); color: #fff; padding: 18px 12px; box-shadow: 2px 0 6px rgba(0,0,0,0.1); z-index: 1000; overflow-y: auto; }
+        .global-sidebar h3 { margin: 0 0 12px; font-size: 16px; color: #e6eef8; }
+        .global-sidebar nav ul { list-style: none; padding: 0; margin: 0; }
+        .global-sidebar nav a { display: block; color: #cbd5e1; padding: 8px 10px; border-radius: 6px; text-decoration: none; margin-bottom: 6px; font-size: 14px; }
+        .global-sidebar nav a:hover { background: rgba(255,255,255,0.04); color: #fff; }
+        .global-sidebar nav a.active { background: #2563eb; color: #fff; font-weight: 600; }
+        .sidebar-toggle { display: none; position: fixed; left: 8px; top: 8px; z-index: 1100; background: #2563eb; color: #fff; border: none; padding: 8px; border-radius: 6px; }
+        @media (max-width: 768px) { .global-sidebar { transform: translateX(-100%); transition: transform .22s ease; width: 80%; } .global-sidebar.open { transform: translateX(0); } .sidebar-toggle { display: block; } .page-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <button class="sidebar-toggle" aria-label="Toggle menu">☰</button>
+    <aside class="global-sidebar" id="globalSidebar" aria-label="Main navigation">
+        <h3>MediCare</h3>
+        <nav>
+            <ul>
+                <li><a href="register.html">Register Patient</a></li>
+                <li><a href="new-lab-order.html">Lab Tests</a></li>
+                <li><a href="enter-result.html">Patients / Enter Results</a></li>
+                <li><a href="registered.html">Registered Patients</a></li>
+                <li><a href="login.html">Logout</a></li>
+            </ul>
+        </nav>
+    </aside>
+
+    <div class="page-content">
+        <div class="container">
+            <h1>Patient Registration</h1>
+
+            <form id="patientForm" autocomplete="off">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="firstName">First name</label>
+                        <input id="firstName" type="text" placeholder="First name" required />
+                        <span class="error" id="firstNameError"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="lastName">Last name</label>
+                        <input id="lastName" type="text" placeholder="Last name" required />
+                        <span class="error" id="lastNameError"></span>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="ageValue">Age</label>
+                        <input id="ageValue" type="number" min="0" placeholder="Age" />
+                    </div>
+                    <div class="form-group">
+                        <label for="ageUnit">Age unit</label>
+                        <select id="ageUnit">
+                            <option value="years">Years</option>
+                            <option value="months">Months</option>
+                            <option value="days">Days</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="gender">Gender</label>
+                        <select id="gender">
+                            <option value="">Select</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="labTestInput">Select lab tests</label>
+                    <div class="autocomplete-dropdown">
+                        <input id="labTestInput" type="text" placeholder="Type test name or code to search" />
+                        <div id="labTestDropdown" class="autocomplete-list" style="display:none;"></div>
+                    </div>
+                    <small style="color:#6b7280; display:block; margin-top:6px;">Type to search available tests (from Lab Tests page)</small>
+                </div>
+
+                <table class="selected-tests" aria-label="Selected tests">
+                    <thead>
+                        <tr><th>Test</th><th>Price</th><th></th></tr>
+                    </thead>
+                    <tbody id="selectedTestsBody"></tbody>
+                </table>
+
+                <div class="button-group">
+                    <button type="submit" id="savePatient" class="action-btn">Save</button>
+                    <button type="button" id="clearPatient" class="secondary-btn">Clear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // mark active nav and toggle
+        (function () {
+            const sidebar = document.getElementById('globalSidebar');
+            const links = sidebar.querySelectorAll('a');
+            const current = location.pathname.split('/').pop() || 'index.html';
+            links.forEach(a => { const href = a.getAttribute('href'); if (href && (current === href || location.href.includes(href))) a.classList.add('active'); });
+            const toggle = document.querySelector('.sidebar-toggle');
+            toggle && toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+            document.addEventListener('click', (e) => {
+                if (window.innerWidth <= 768 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && !toggle.contains(e.target)) {
+                    sidebar.classList.remove('open');
+                }
+            });
+        })();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const TESTS_KEY = 'lis_tests';
+            const PATIENTS_KEY = 'lis_patients';
+
+            const labTestInput = document.getElementById('labTestInput');
+            const labTestDropdown = document.getElementById('labTestDropdown');
+            const selectedTestsBody = document.getElementById('selectedTestsBody');
+            const patientForm = document.getElementById('patientForm');
+            const saveBtn = document.getElementById('savePatient');
+            const clearBtn = document.getElementById('clearPatient');
+
+            function loadTestsFromStorage() {
+                try {
+                    const stored = JSON.parse(localStorage.getItem(TESTS_KEY));
+                    if (Array.isArray(stored)) return stored;
+                } catch (e) { /* ignore */ }
+                return [];
+            }
+
+            let availableTests = loadTestsFromStorage();
+            let selectedTests = [];
+
+            function escapeHtml(s=''){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+            function renderDropdown(matches) {
+                labTestDropdown.innerHTML = '';
+                if (!matches || matches.length===0) { labTestDropdown.style.display='none'; return; }
+                matches.slice(0,30).forEach((t, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'autocomplete-item';
+                    item.tabIndex = 0;
+                    item.dataset.testId = t.id;
+                    item.innerHTML = `<div><strong>${escapeHtml(t.name)}</strong> <small style="color:#6b7280">(${escapeHtml(t.code||'')})</small></div><div style="color:#374151">GH₵ ${(parseFloat(t.price)||0).toFixed(2)}</div>`;
+                    item.addEventListener('click', () => selectTestById(t.id));
+                    labTestDropdown.appendChild(item);
+                });
+                labTestDropdown.style.display = 'block';
+            }
+
+            function filterTests(q) {
+                if (!q) return [];
+                q = q.toLowerCase();
+                availableTests = loadTestsFromStorage(); // refresh
+                return availableTests.filter(t => (t.name||'').toLowerCase().includes(q) || (t.code||'').toLowerCase().includes(q) || (t.category||'').toLowerCase().includes(q));
+            }
+
+            function selectTestById(id) {
+                const t = availableTests.find(x => x.id === id);
+                if (!t) return;
+                if (selectedTests.some(s => s.id === id)) {
+                    labTestInput.value = '';
+                    labTestDropdown.style.display = 'none';
+                    return;
+                }
+                selectedTests.push({...t});
+                updateSelectedTestsTable();
+                labTestInput.value = '';
+                labTestDropdown.style.display = 'none';
+            }
+
+            function updateSelectedTestsTable() {
+                selectedTestsBody.innerHTML = '';
+                selectedTests.forEach(test => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${escapeHtml(test.name)}</td><td>GH₵ ${(parseFloat(test.price)||0).toFixed(2)}</td><td><button type="button" class="remove-btn" data-id="${test.id}">Remove</button></td>`;
+                    selectedTestsBody.appendChild(tr);
+                });
+                selectedTestsBody.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.id;
+                        selectedTests = selectedTests.filter(t => t.id !== id);
+                        updateSelectedTestsTable();
+                    });
+                });
+            }
+
+            labTestInput.addEventListener('input', (e) => {
+                const q = e.target.value.trim();
+                if (!q) { labTestDropdown.style.display = 'none'; return; }
+                const matches = filterTests(q);
+                renderDropdown(matches);
+            });
+
+            document.addEventListener('click', (ev) => {
+                if (!labTestInput.contains(ev.target) && !labTestDropdown.contains(ev.target)) {
+                    labTestDropdown.style.display = 'none';
+                }
+            });
+
+            function validateForm() {
+                const first = document.getElementById('firstName').value.trim();
+                const last = document.getElementById('lastName').value.trim();
+                document.getElementById('firstNameError').textContent = first ? '' : 'Required';
+                document.getElementById('lastNameError').textContent = last ? '' : 'Required';
+                return !!first && !!last;
+            }
+
+            function getSelectedTestsForSave() {
+                return selectedTests.map(t => ({ id: t.id, name: t.name, code: t.code, price: t.price }));
+            }
+
+            function savePatient(e) {
+                if (e && e.preventDefault) e.preventDefault();
+                if (!validateForm()) { alert('Please fill required fields'); return; }
+                const patients = JSON.parse(localStorage.getItem(PATIENTS_KEY) || '[]');
+                const newPatient = {
+                    id: `P${Date.now()}`,
+                    firstName: document.getElementById('firstName').value.trim(),
+                    lastName: document.getElementById('lastName').value.trim(),
+                    ageValue: document.getElementById('ageValue').value || '',
+                    ageUnit: document.getElementById('ageUnit').value || '',
+                    gender: document.getElementById('gender').value || '',
+                    registeredTests: getSelectedTestsForSave(),
+                    createdAt: new Date().toISOString()
+                };
+                patients.push(newPatient);
+                localStorage.setItem(PATIENTS_KEY, JSON.stringify(patients));
+                alert('Patient and test order saved.');
+                patientForm.reset();
+                selectedTests = [];
+                updateSelectedTestsTable();
+            }
+
+            patientForm.addEventListener('submit', savePatient);
+            clearBtn.addEventListener('click', () => { patientForm.reset(); selectedTests = []; updateSelectedTestsTable(); });
+
+            // keep tests updated if changed elsewhere
+            window.addEventListener('storage', (ev) => {
+                if (ev.key === TESTS_KEY) availableTests = loadTestsFromStorage();
+            });
+
+            // initial
+            availableTests = loadTestsFromStorage();
+            updateSelectedTestsTable();
+        });
+    </script>
+</body>
+</html>

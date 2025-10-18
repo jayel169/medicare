@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Login</title>
+    <style>
+        *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+        body{margin:0;background:#f4f6fb;display:flex;align-items:center;justify-content:center;height:100vh}
+        .login-container{width:100%;max-width:420px;background:#fff;padding:28px;border-radius:10px;box-shadow:0 10px 30px rgba(2,6,23,0.08)}
+        h1{margin:0 0 18px;font-size:20px;color:#0f172a;text-align:center}
+        .form-group{margin-bottom:14px}
+        label{display:block;font-size:13px;color:#334155;margin-bottom:6px}
+        input[type="text"],input[type="password"]{width:100%;padding:10px;border:1px solid #e6edf3;border-radius:6px;background:#fbfeff}
+        .error{color:#dc2626;font-size:12px;height:16px;margin-top:6px;display:block}
+        .actions{display:flex;justify-content:center;margin-top:8px}
+        button{background:#2563eb;color:#fff;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;font-size:15px}
+        button:active{transform:translateY(1px)}
+        .muted{text-align:center;color:#64748b;font-size:13px;margin-top:12px}
+    </style>
+</head>
+<body>
+    <div class="login-container" role="main">
+        <h1>MediCare — Login</h1>
+        <form id="loginForm" novalidate>
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" autocomplete="username" required />
+                <span id="usernameError" class="error" aria-live="polite"></span>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required />
+                <span id="passwordError" class="error" aria-live="polite"></span>
+            </div>
+            <div class="actions">
+                <button type="submit" id="submitLogin">Login</button>
+            </div>
+        </form>
+        <p class="muted">Demo credentials: admin / password</p>
+    </div>
+
+    <script>
+    (function(){
+        const loginForm = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const usernameError = document.getElementById('usernameError');
+        const passwordError = document.getElementById('passwordError');
+
+        const VALID_USERNAME = 'admin';
+        const VALID_PASSWORD = 'password';
+
+        function clearErrors(){
+            usernameError.textContent = '';
+            passwordError.textContent = '';
+        }
+
+        function validate(){
+            clearErrors();
+            let ok = true;
+            if (!usernameInput.value.trim()){ usernameError.textContent = 'Username is required'; ok = false; }
+            if (!passwordInput.value.trim()){ passwordError.textContent = 'Password is required'; ok = false; }
+            return ok;
+        }
+
+        loginForm.addEventListener('submit', function(e){
+            e.preventDefault();
+            if (!validate()) return;
+            const u = usernameInput.value.trim();
+            const p = passwordInput.value.trim();
+            if (u === VALID_USERNAME && p === VALID_PASSWORD){
+                // simple success flow; redirect to register page
+                window.location.href = 'register.html';
+            } else {
+                passwordError.textContent = 'Invalid username or password';
+            }
+        });
+
+        // usability: clear error when user types
+        usernameInput.addEventListener('input', () => { if (usernameError.textContent) usernameError.textContent = ''; });
+        passwordInput.addEventListener('input', () => { if (passwordError.textContent) passwordError.textContent = ''; });
+    })();
+    </script>
+</body>
+</html>

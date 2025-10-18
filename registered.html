@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Registered Patients</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root{--primary:#2575fc;--accent:#6a11cb;--muted:#f4f4f9}
+        *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+        body{margin:0;background:var(--muted);color:#111}
+        header{background:linear-gradient(90deg,var(--accent),var(--primary));color:#fff;padding:14px 18px;text-align:center}
+        .container{max-width:1200px;margin:18px auto;padding:18px;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+        h1,h2{margin:0 0 12px}
+        .table-wrapper{overflow-x:auto}
+        table{width:100%;border-collapse:collapse}
+        th,td{padding:10px;border:1px solid #e6e6f0;text-align:left;font-size:14px}
+        th{background:#fafafa}
+        .actions button{margin-right:6px;padding:6px 10px;border:none;border-radius:6px;cursor:pointer;font-size:13px}
+        .enter-btn{background:#28a745;color:#fff}
+        .edit-btn{background:#ffc107;color:#111}
+        .enter-btn:hover{background:#218838}
+        .edit-btn:hover{background:#e0a800}
+        .empty-row{padding:24px;text-align:center;color:#666}
+        /* modal */
+        .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;z-index:1200}
+        .modal .content{background:#fff;width:94%;max-width:820px;padding:16px;border-radius:8px;max-height:86vh;overflow:auto;position:relative}
+        .modal .close{position:absolute;right:12px;top:8px;font-size:20px;cursor:pointer}
+        .test-block{border:1px solid #eee;padding:10px;border-radius:6px;margin-bottom:10px}
+        .test-block h4{margin:0 0 8px}
+        .test-input{margin-top:6px}
+        .form-row{display:flex;gap:10px;flex-wrap:wrap}
+        .form-row .col{flex:1;min-width:160px}
+        .btn-primary{background:var(--primary);color:#fff;padding:8px 12px;border:none;border-radius:6px;cursor:pointer}
+        .btn-secondary{background:#e5e7eb;color:#111;padding:8px 12px;border:none;border-radius:6px;cursor:pointer}
+        
+        /* Result Entry Modal Styles */
+        #resultsModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        #resultsModalContent { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 800px; max-height: 80%; overflow-y: auto; position: relative; }
+        #closeResultsModal { position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 24px; color: #666; }
+        
+        /* Test particular styles */
+        .test-particular { border: 1px solid #e5e7eb; padding: 15px; margin-bottom: 15px; border-radius: 8px; background: #f9fafb; }
+        .test-particular .particular-header { cursor: pointer; font-weight: bold; font-size: 16px; padding: 10px; background: #e5e7eb; border-radius: 6px; display: flex; align-items: center; margin-bottom: 10px; }
+        .test-particular input[type="checkbox"] { margin-right: 10px; }
+        .test-categories { margin-left: 0; background: #fff; padding: 15px; border-radius: 6px; display: none; }
+        .test-categories table { margin: 10px 0; }
+        .test-categories th, .test-categories td { padding: 8px; }
+        
+        /* Input styles */
+        input[type="number"], select, textarea { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        input[type="number"]:focus, select:focus, textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        
+        /* Flagging system */
+        .out-of-range { color: #dc2626; font-weight: bold; }
+        .normal-range { color: #059669; }
+        .warning-high { background-color: #fef3c7; }
+        .warning-low { background-color: #dbeafe; }
+        
+        /* Toggle icon */
+        .toggle-icon::before { content: '▶'; margin-right: 8px; }
+        .expanded .toggle-icon::before { content: '▼'; }
+        
+        /* Action buttons */
+        .action-buttons { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+        .action-buttons button { flex: 1; min-width: 150px; }
+        
+        /* Print styles */
+        @media print {
+            body * { visibility: hidden; }
+            #printContent, #printContent * { visibility: visible; }
+            #printContent { position: absolute; top: 0; left: 0; width: 100%; font-family: 'Times New Roman', Times, serif; font-size: 12pt; color: #000; }
+            #printContent h1, #printContent h2, #printContent h3 { color: #000; margin: 10pt 0; }
+            #printContent table { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+            #printContent tr { page-break-inside: avoid; page-break-after: auto; }
+            #printContent th, #printContent td { border: 1px solid #000; padding: 6pt; text-align: left; }
+            #printContent .out-of-range { color: #ff0000; font-weight: bold; }
+            #printContent .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 36pt; color: rgba(0, 0, 0, 0.1); z-index: -1; }
+        }
+        /* Sidebar styles (copied from register) */
+        .global-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: linear-gradient(180deg,#0f172a,#0b1220); color: #fff; padding: 18px 12px; box-shadow: 2px 0 6px rgba(0,0,0,0.1); z-index: 1000; overflow-y: auto; }
+        .global-sidebar h3 { margin: 0 0 12px; font-size: 16px; color: #e6eef8; }
+        .global-sidebar nav ul { list-style: none; padding: 0; margin: 0; }
+        .global-sidebar nav a { display: block; color: #cbd5e1; padding: 8px 10px; border-radius: 6px; text-decoration: none; margin-bottom: 6px; font-size: 14px; }
+        .global-sidebar nav a:hover { background: rgba(255,255,255,0.04); color: #fff; }
+        .global-sidebar nav a.active { background: #2563eb; color: #fff; font-weight: 600; }
+        .sidebar-toggle { display: none; position: fixed; left: 8px; top: 8px; z-index: 1100; background: #2563eb; color: #fff; border: none; padding: 8px; border-radius: 6px; }
+        .page-content { margin-left: 240px; transition: margin 0.2s; padding: 28px; }
+        @media (max-width: 768px) { .global-sidebar { transform: translateX(-100%); transition: transform .22s ease; width: 80%; } .global-sidebar.open { transform: translateX(0); } .sidebar-toggle { display: block; } .page-content { margin-left: 0; } }
+        @media(max-width:600px){th,td{font-size:12px;padding:8px} .global-sidebar { width: 200px; } .with-sidebar { margin-left: 200px; } }
+    </style>
+</head>
+<body>
+    <button class="sidebar-toggle" aria-label="Toggle menu">☰</button>
+    <aside class="global-sidebar" id="globalSidebar" aria-label="Main navigation">
+        <h3>MediCare</h3>
+        <nav>
+            <ul>
+                <li><a href="register.html">Register Patient</a></li>
+                <li><a href="new-lab-order.html">Lab Tests</a></li>
+                <li><a href="enter-result.html">Patients / Enter Results</a></li>
+                <li><a href="registered.html">Registered Patients</a></li>
+                <li><a href="login.html">Logout</a></li>
+            </ul>
+        </nav>
+    </aside>
+
+    <div class="page-content">
+        <div class="container">
+            <h1>Registered Patients</h1>
+        <h2>Saved / Registered Patients</h2>
+        <div class="table-wrapper">
+            <table id="patientsTable" aria-label="Registered patients table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Visit No</th>
+                        <th>Patient ID</th>
+                        <th>Tests</th>
+                        <th>Age</th>
+                        <th>Sex</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Enter Results Modal -->
+    <div id="resultsModal" class="modal" aria-hidden="true">
+        <div class="content" role="dialog" aria-modal="true">
+            <span id="closeResults" class="close" title="Close">&times;</span>
+            <h2 id="resultsModalTitle">Enter Results</h2>
+            <div id="resultsContainer"></div>
+            <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+                <button id="saveResultsBtn" class="btn-primary">Save Results</button>
+                <button id="printResultsBtn" class="btn-secondary">Print (browser)</button>
+                <button id="closeResultsBtn" class="btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Patient Modal -->
+    <div id="editModal" class="modal" aria-hidden="true">
+        <div class="content" role="dialog" aria-modal="true">
+            <span id="closeEdit" class="close" title="Close">&times;</span>
+            <h2>Edit Patient</h2>
+            <form id="editPatientForm">
+                <div class="form-row">
+                    <div class="col">
+                        <label for="editName">Name</label>
+                        <input id="editName" type="text" required style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px">
+                    </div>
+                    <div class="col">
+                        <label for="editAge">Age</label>
+                        <input id="editAge" type="text" placeholder="e.g., 34 yrs or 6 months" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px">
+                    </div>
+                    <div class="col">
+                        <label for="editSex">Sex</label>
+                        <select id="editSex" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px">
+                            <option value="">Select</option><option>Male</option><option>Female</option><option>Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-top:10px">
+                    <label for="editTests">Registered Tests (comma separated codes)</label>
+                    <input id="editTests" type="text" placeholder="e.g., LIPID,HBA1C" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px">
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+                    <button type="submit" class="btn-primary">Save</button>
+                    <button type="button" id="cancelEdit" class="btn-secondary">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    </div> <!-- /page-content -->
+
+    <!-- Results Entry Modal -->
+    <div id="resultsModal">
+        <div id="resultsModalContent">
+            <span id="closeResultsModal">&times;</span>
+            <h2 id="patientInfo"></h2>
+            <form id="resultsForm"></form>
+            <div class="action-buttons">
+                <button id="validateAndSave">Validate and Save</button>
+                <button id="sendResults">Send Results</button>
+                <button id="printResults">Print Results</button>
+                <button id="downloadPDF">Download PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Content -->
+    <div id="printContent" style="display: none;"></div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        
+    (function () {
+        const PATIENTS_KEY = 'lis_patients';
+        const TESTS_KEY = 'lis_tests';
+        const RESULTS_KEY = 'lis_results';
+
+        const tableBody = document.querySelector('#patientsTable tbody');
+        const resultsModal = document.getElementById('resultsModal');
+        const resultsModalContent = document.getElementById('resultsModalContent');
+        const patientInfo = document.getElementById('patientInfo');
+        const resultsForm = document.getElementById('resultsForm');
+        const validateAndSave = document.getElementById('validateAndSave');
+        const sendResults = document.getElementById('sendResults');
+        const printResults = document.getElementById('printResults');
+        const downloadPDF = document.getElementById('downloadPDF');
+        const closeResultsModal = document.getElementById('closeResultsModal');
+        const printContent = document.getElementById('printContent');
+
+        const editModal = document.getElementById('editModal');
+        const editPatientForm = document.getElementById('editPatientForm');
+        const editName = document.getElementById('editName');
+        const editAge = document.getElementById('editAge');
+        const editSex = document.getElementById('editSex');
+        const editTests = document.getElementById('editTests');
+        const closeEdit = document.getElementById('closeEdit');
+        const cancelEdit = document.getElementById('cancelEdit');
+
+        // mark active nav and toggle
+        (function () {
+            const sidebar = document.getElementById('globalSidebar');
+            const links = sidebar.querySelectorAll('a');
+            const current = location.pathname.split('/').pop() || 'index.html';
+            links.forEach(a => { const href = a.getAttribute('href'); if (href && (current === href || location.href.includes(href))) a.classList.add('active'); });
+            const toggle = document.querySelector('.sidebar-toggle');
+            toggle && toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+            document.addEventListener('click', (e) => {
+                if (window.innerWidth <= 768 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && !toggle.contains(e.target)) {
+                    sidebar.classList.remove('open');
+                }
+            });
+        })();
+
+        function loadPatients() {
+            try { return JSON.parse(localStorage.getItem(PATIENTS_KEY)) || []; }
+            catch (e) { console.error('parse patients', e); return []; }
+        }
+        function savePatients(list) {
+            localStorage.setItem(PATIENTS_KEY, JSON.stringify(list));
+            window.dispatchEvent(new StorageEvent('storage', { key: PATIENTS_KEY, newValue: JSON.stringify(list) }));
+        }
+        function loadTests() {
+            try { 
+                const stored = JSON.parse(localStorage.getItem(TESTS_KEY));
+                if (Array.isArray(stored) && stored.length > 0) {
+                    return stored;
+                }
+                // Return default tests if none exist
+                return [
+                    { id: 'T001', name: 'HbA1c', code: 'HBA1C', price: 180, testType: 'Quantitative', status: 'Active', category: 'Chemistry', sampleType: 'Whole Blood', methodology: 'HPLC', turnaround: '24h',
+                        analytes: [{ code: 'HBA1C-1', name: 'HbA1c', unit: '%', precision: 1, ref: { min: 4, max: 5.6, unit: '%', sex: 'Both', age: 'Adult' } }] },
+                    { id: 'T002', name: 'Lipid Profile', code: 'LIPID', price: 220, testType: 'Quantitative', status: 'Active', category: 'Chemistry', sampleType: 'Serum', methodology: 'Auto-chem', turnaround: '24h',
+                        analytes: [
+                            { code: 'LIPID-1', name: 'Total Cholesterol', unit: 'mg/dL', precision: 0, ref: { min: 125, max: 200, unit: 'mg/dL', sex: 'Both', age: 'Adult' } },
+                            { code: 'LIPID-2', name: 'HDL', unit: 'mg/dL', precision: 0, ref: { min: 40, max: 60, unit: 'mg/dL', sex: 'Both', age: 'Adult' } },
+                            { code: 'LIPID-3', name: 'LDL', unit: 'mg/dL', precision: 0, ref: { min: 0, max: 100, unit: 'mg/dL', sex: 'Both', age: 'Adult' } },
+                            { code: 'LIPID-4', name: 'Triglycerides', unit: 'mg/dL', precision: 0, ref: { min: 0, max: 150, unit: 'mg/dL', sex: 'Both', age: 'Adult' } }
+                        ] },
+                    { id: 'T003', name: 'Malaria Test', code: 'MALARIA', price: 50, testType: 'Qualitative', status: 'Active', category: 'Microbiology', sampleType: 'Whole Blood', methodology: 'Rapid Test', turnaround: '2h',
+                        analytes: [{ code: 'MALARIA-1', name: 'Malaria', unit: '', precision: 0, ref: { min: null, max: null, unit: '', sex: 'Both', age: 'Adult' }, options: ['Positive', 'Negative'] }] },
+                    { id: 'T004', name: 'HIV Test', code: 'HIV', price: 80, testType: 'Qualitative', status: 'Active', category: 'Microbiology', sampleType: 'Serum', methodology: 'ELISA', turnaround: '4h',
+                        analytes: [{ code: 'HIV-1', name: 'HIV', unit: '', precision: 0, ref: { min: null, max: null, unit: '', sex: 'Both', age: 'Adult' }, options: ['Non-Reactive', 'Reactive'] }] }
+                ];
+            }
+            catch (e) { 
+                console.error('Error loading tests:', e);
+                return []; 
+            }
+        }
+        function saveResult(record) {
+            try {
+                const got = JSON.parse(localStorage.getItem(RESULTS_KEY)) || [];
+                got.push(record);
+                localStorage.setItem(RESULTS_KEY, JSON.stringify(got));
+                return true;
+            } catch (e) { 
+                console.error(e);
+                return false;
+            }
+        }
+
+        // Get reference range for a test
+        function getRange(analyte, patient) {
+            if (!analyte.ref) return { rangeText: 'N/A', low: null, high: null };
+            
+            const ref = analyte.ref;
+            const genderMatch = ref.sex === 'Both' || ref.sex === patient.gender;
+            const ageMatch = true; // Simplified - could add age range logic
+            
+            if (genderMatch && ageMatch && ref.min !== null && ref.max !== null) {
+                return { rangeText: `${ref.min} - ${ref.max} ${ref.unit}`, low: ref.min, high: ref.max };
+            }
+            return { rangeText: 'N/A', low: null, high: null };
+        }
+
+        // Validate result against reference range
+        function validateResult(analyte, value, patient) {
+            // Only validate if analyte has reference ranges (quantitative tests)
+            if (!analyte.ref || analyte.ref.min === null || analyte.ref.max === null) return '';
+            
+            const { low, high } = getRange(analyte, patient);
+            if (low === null || high === null) return '';
+            
+            const numValue = parseFloat(value);
+            if (isNaN(numValue)) return 'Invalid input';
+            if (numValue < low) return 'Low';
+            if (numValue > high) return 'High';
+            return '';
+        }
+
+        // Collect results from form
+        function collectResults(patient, includeSaved = false) {
+            let valid = true;
+            const results = {
+                patientId: patient.id || patient.patientId,
+                patientName: getDisplayName(patient),
+                timestamp: new Date().toISOString(),
+                tests: []
+            };
+
+            const registeredTests = getRegisteredTests(patient);
+            const tests = loadTests();
+
+            registeredTests.forEach(code => {
+                const testParticular = resultsForm.querySelector(`[data-test-code="${code}"]`);
+                if (!testParticular) return;
+
+                const testParticularContainer = testParticular.parentElement;
+                const printCheckbox = testParticularContainer.querySelector(`[name="print_${code}"]`);
+                const saveButton = testParticularContainer.querySelector('.save-particular-btn');
+
+                if (!printCheckbox.checked || (!includeSaved && saveButton.disabled)) return;
+
+                const notesElem = testParticularContainer.querySelector(`[name="notes_${code}"]`);
+                const notes = notesElem ? notesElem.value : '';
+
+                const test = tests.find(t => t.code === code);
+                if (!test) return;
+
+                test.analytes.forEach(analyte => {
+                    const resultElem = testParticularContainer.querySelector(`[name="result_${code}_${analyte.code}"]`);
+                    if (resultElem) {
+                        const resultValue = resultElem.value;
+                        
+                        if ((analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) && !resultValue) {
+                            valid = false;
+                            alert(`Please enter a value for ${test.name} - ${analyte.name}`);
+                            return;
+                        }
+
+                        results.tests.push({
+                            testId: `${test.code}-${analyte.code}`,
+                            testCode: analyte.code,
+                            testName: `${test.name} - ${analyte.name}`,
+                            type: (analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) ? 'Quantitative' : 'Qualitative',
+                            result: (analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) ? parseFloat(resultValue) : resultValue,
+                            unit: analyte.unit,
+                            notes: notes,
+                            outOfRange: validateResult(analyte, resultValue, patient),
+                            description: test.description
+                        });
+                    }
+                });
+            });
+
+            return { valid, results };
+        }
+
+        // Submit individual test particular
+        function submitTestParticular(patient, test, testParticular) {
+            const printCheckbox = testParticular.querySelector(`[name="print_${test.code}"]`);
+            if (!printCheckbox.checked) {
+                alert(`Please check the box for ${test.name} to save its results.`);
+                return;
+            }
+
+            let valid = true;
+            const results = {
+                patientId: patient.id || patient.patientId,
+                patientName: getDisplayName(patient),
+                timestamp: new Date().toISOString(),
+                tests: []
+            };
+
+            const notesElem = testParticular.querySelector(`[name="notes_${test.code}"]`);
+            const notes = notesElem ? notesElem.value : '';
+
+            test.analytes.forEach(analyte => {
+                const resultElem = testParticular.querySelector(`[name="result_${test.code}_${analyte.code}"]`);
+                if (resultElem) {
+                    const resultValue = resultElem.value;
+                    
+                    if ((analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) && !resultValue) {
+                        valid = false;
+                        alert(`Please enter a value for ${test.name} - ${analyte.name}`);
+                        return;
+                    }
+
+                    results.tests.push({
+                        testId: `${test.code}-${analyte.code}`,
+                        testCode: analyte.code,
+                        testName: `${test.name} - ${analyte.name}`,
+                        type: (analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) ? 'Quantitative' : 'Qualitative',
+                        result: (analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) ? parseFloat(resultValue) : resultValue,
+                        unit: analyte.unit,
+                        notes: notes,
+                        outOfRange: validateResult(analyte, resultValue, patient),
+                        description: test.description
+                    });
+                }
+            });
+
+            if (!valid) return;
+            if (results.tests.length === 0) {
+                alert(`No valid test results found for ${test.name}.`);
+                return;
+            }
+
+            if (saveResult(results)) {
+                alert(`Results for ${test.name} saved successfully.`);
+                testParticular.querySelector('.particular-header').style.opacity = '0.5';
+                testParticular.querySelectorAll('input:not([type="checkbox"]), select, textarea').forEach(el => el.disabled = true);
+                testParticular.querySelector('.save-particular-btn').disabled = true;
+            } else {
+                alert('Error saving results. Please try again.');
+            }
+        }
+
+        function escapeHtml(s='') { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+        function getDisplayName(p) {
+            if (p.firstName || p.lastName) return ((p.firstName||'') + ' ' + (p.lastName||'')).trim();
+            return p.name || p.patientName || p.fullName || '';
+        }
+        function getAgeText(p) {
+            if (p.ageValue) return `${p.ageValue} ${p.ageUnit||''}`.trim();
+            if (p.age) return String(p.age);
+            return '';
+        }
+        function getSex(p) { return p.gender || p.sex || ''; }
+        function getPatientId(p, idx) { return p.id || p.patientId || `P${idx+1}`; }
+        function getRegisteredTests(p) { 
+            // Normalize registered tests to an array of test-code strings.
+            const raw = Array.isArray(p.registeredTests) ? p.registeredTests : (Array.isArray(p.tests) ? p.tests : []);
+            return raw.map(item => {
+                if (!item) return '';
+                if (typeof item === 'string') return item;
+                if (typeof item === 'object') {
+                    if (item.code) return String(item.code);
+                    if (item.testCode) return String(item.testCode);
+                    if (item.test_id) return String(item.test_id);
+                    // fallback: try name or id fields
+                    if (item.name) return String(item.name);
+                    if (item.id) return String(item.id);
+                    return '';
+                }
+                return String(item);
+            }).filter(Boolean);
+         }
+
+        function renderPatients() {
+            const patients = loadPatients();
+            tableBody.innerHTML = '';
+            if (!patients || patients.length === 0) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td class="empty-row" colspan="7">No registered patients found. Use the Patient Registration page to add patients.</td>`;
+                tableBody.appendChild(tr);
+                return;
+            }
+            patients.forEach((p, idx) => {
+                const name = escapeHtml(getDisplayName(p) || ('Patient ' + (idx+1)));
+                const visitNo = escapeHtml(p.visitNo || (idx + 1));
+                const pid = escapeHtml(getPatientId(p, idx));
+                const testsCount = (getRegisteredTests(p) || []).length;
+                const ageText = escapeHtml(getAgeText(p));
+                const sex = escapeHtml(getSex(p));
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${name}</td>
+                    <td>${visitNo}</td>
+                    <td>${pid}</td>
+                    <td>${testsCount}</td>
+                    <td>${ageText}</td>
+                    <td>${sex}</td>
+                    <td class="actions">
+                        <button class="enter-btn" data-id="${pid}" data-idx="${idx}">Enter Results</button>
+                        <button class="edit-btn" data-id="${pid}" data-idx="${idx}">Edit</button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // open results modal for patient at index
+        function openResultsModal(patient) {
+            resultsModalTitle.textContent = `Enter Results — ${getDisplayName(patient)} (${getPatientId(patient,0)})`;
+            resultsContainer.innerHTML = '';
+            const tests = loadTests();
+            const reg = getRegisteredTests(patient) || [];
+
+            if (reg.length === 0) {
+                resultsContainer.innerHTML = '<p>No registered tests for this patient.</p>';
+            } else {
+                reg.forEach(code => {
+                    const t = tests.find(x => (x.code||'').toString() === code.toString());
+                    const block = document.createElement('div');
+                    block.className = 'test-block';
+                    if (!t) {
+                        block.innerHTML = `<h4>${escapeHtml(code)} (Unknown test)</h4><p>Test not found in tests catalog.</p>`;
+                    } else {
+                        block.innerHTML = `<h4>${escapeHtml(t.name || t.code)} <small style="color:#666">(${escapeHtml(t.code)})</small></h4>`;
+                        // If panel, list subTests if present; else single
+                        const sub = Array.isArray(t.subTests) && t.subTests.length ? t.subTests : [t];
+                        sub.forEach(st => {
+                            const id = `res_${t.code}_${st.code}`;
+                            const ref = (st.unit ? ` <small style="color:#666">${escapeHtml(st.unit)}</small>` : '');
+                            if ((st.type||'').toLowerCase() === 'qualitative' || st.options) {
+                                const options = (st.options||[]).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+                                block.innerHTML += `
+                                    <div class="test-input">
+                                        <label>${escapeHtml(st.name)} (${escapeHtml(st.code)})</label>
+                                        <select name="${id}" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px">${options}</select>
+                                    </div>
+                                `;
+                            } else {
+                                block.innerHTML += `
+                                    <div class="test-input">
+                                        <label>${escapeHtml(st.name)} (${escapeHtml(st.code)}) ${ref}</label>
+                                        <input name="${id}" type="number" step="any" placeholder="Enter numeric result" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px">
+                                    </div>
+                                `;
+                            }
+                        });
+                        // notes
+                        block.innerHTML += `<div style="margin-top:8px"><label>Notes (optional)</label><textarea name="notes_${t.code}" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;margin-top:6px" rows="2"></textarea></div>`;
+                    }
+                    resultsContainer.appendChild(block);
+                });
+            }
+            resultsModal.style.display = 'flex';
+            resultsModal.setAttribute('aria-hidden','false');
+
+            // wire save
+            saveResultsBtn.onclick = () => {
+                const entries = [];
+                const blocks = resultsContainer.querySelectorAll('.test-block');
+                blocks.forEach(b => {
+                    const header = b.querySelector('h4');
+                    const codeMatch = header ? header.textContent.match(/\(([^)]+)\)\s*$/) : null;
+                    let code = null;
+                    if (codeMatch) code = codeMatch[1];
+                    // collect inputs inside block
+                    const inputs = b.querySelectorAll('input[name^="res_"], select[name^="res_"]');
+                    const notesEl = b.querySelector('textarea[name^="notes_"]');
+                    const notes = notesEl ? notesEl.value : '';
+                    inputs.forEach(inp => {
+                        const name = inp.name; // res_<testCode>_<subCode>
+                        const parts = name.split('_');
+                        const testCode = parts[1];
+                        const subCode = parts[2];
+                        const value = inp.value;
+                        entries.push({
+                            patientId: patient.id || patient.patientId,
+                            testCode,
+                            subCode,
+                            value: value,
+                            notes
+                        });
+                    });
+                });
+                if (entries.length === 0) {
+                    alert('No results to save.');
+                    return;
+                }
+                const record = { patientId: patient.id || patient.patientId, patientName: getDisplayName(patient), timestamp: new Date().toISOString(), results: entries };
+                saveResult(record);
+                alert('Results saved.');
+                resultsModal.style.display = 'none';
+                resultsModal.setAttribute('aria-hidden','true');
+            };
+
+            printResultsBtn.onclick = () => {
+                // simple print of resultsContainer
+                const w = window.open('', '_blank', 'width=800,height=600');
+                w.document.write('<title>Print Results</title>');
+                w.document.write('<style>body{font-family:Arial;padding:12px}h4{margin:6px 0}</style>');
+                w.document.write('<h2>' + resultsModalTitle.textContent + '</h2>');
+                w.document.write(resultsContainer.innerHTML);
+                w.document.close();
+                w.print();
+            };
+
+            closeResults.onclick = closeResultsBtn.onclick = () => {
+                resultsModal.style.display = 'none';
+                resultsModal.setAttribute('aria-hidden','true');
+            };
+        }
+
+        // edit patient
+        function openEditModal(patient, idx) {
+            editPatientForm.dataset.idx = idx;
+            editName.value = getDisplayName(patient);
+            editAge.value = getAgeText(patient);
+            editSex.value = getSex(patient);
+            editTests.value = (getRegisteredTests(patient) || []).join(',');
+            editModal.style.display = 'flex';
+            editModal.setAttribute('aria-hidden','false');
+        }
+
+        // Open table-based results modal
+        function openTableResultsModal(patient) {
+            patientInfo.textContent = `Enter Results for ${getDisplayName(patient)} (ID: ${getPatientId(patient, 0)}, Age: ${getAgeText(patient)}, Gender: ${getSex(patient)})`;
+            resultsForm.innerHTML = '';
+
+            const tests = loadTests();
+            const registeredTests = getRegisteredTests(patient);
+
+            registeredTests.forEach(code => {
+                const test = tests.find(t => t.code === code);
+                if (!test) return;
+
+                const testParticular = document.createElement('div');
+                testParticular.classList.add('test-particular');
+                
+                testParticular.innerHTML = `
+                    <div class="particular-header" data-test-code="${test.code}">
+                        <input type="checkbox" name="print_${test.code}" checked>
+                        <span class="toggle-icon"></span>
+                        <label>${test.name} (${test.code})</label>
+                    </div>
+                    <div class="test-categories" id="test-categories-${test.code}">
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Test ID</th>
+                                        <th>Test Name</th>
+                                        <th>Result</th>
+                                        <th>Reference Range</th>
+                                        <th>Flag</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${test.analytes.map(analyte => {
+                                        const { rangeText } = getRange(analyte, patient);
+                                        return `
+                                            <tr>
+                                                <td>${analyte.code}</td>
+                                                <td>${analyte.name}</td>
+                                                <td>
+                                                    ${(analyte.ref && analyte.ref.min !== null && analyte.ref.max !== null) ? 
+                                                        `<input type="number" name="result_${test.code}_${analyte.code}" placeholder="Enter value" step="any"> <span>${analyte.unit || ''}</span>` :
+                                                        `<select name="result_${test.code}_${analyte.code}">
+                                                            <option value="">Select...</option>
+                                                            ${analyte.options ? analyte.options.map(opt => `<option value="${opt}">${opt}</option>`).join('') : ''}
+                                                        </select>`
+                                                    }
+                                                </td>
+                                                <td>${rangeText}</td>
+                                                <td><small class="out-of-range" id="warning_${test.code}_${analyte.code}"></small></td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <textarea name="notes_${test.code}" placeholder="Optional notes for ${test.name}" style="width: 100%; margin-top: 10px;" rows="2"></textarea>
+                        <button type="button" class="save-particular-btn" data-test-code="${test.code}">Save ${test.name}</button>
+                    </div>
+                `;
+
+                resultsForm.appendChild(testParticular);
+
+                // Toggle functionality
+                testParticular.querySelector('.particular-header').addEventListener('click', (e) => {
+                    if (e.target.type === 'checkbox') return;
+                    testParticular.classList.toggle('expanded');
+                    testParticular.querySelector(`#test-categories-${test.code}`).style.display = 
+                        testParticular.classList.contains('expanded') ? 'block' : 'none';
+                });
+
+                // Save particular button
+                testParticular.querySelector('.save-particular-btn').addEventListener('click', () => {
+                    submitTestParticular(patient, test, testParticular);
+                });
+
+                // Real-time validation for quantitative inputs
+                testParticular.querySelectorAll('input[type="number"]').forEach(input => {
+                    input.addEventListener('input', () => {
+                        const [_, testCode, analyteCode] = input.name.split('_');
+                        const testInfo = tests.find(t => t.code === testCode);
+                        const analyte = testInfo?.analytes.find(a => a.code === analyteCode);
+                        const warningId = `warning_${testCode}_${analyteCode}`;
+                        const warning = document.getElementById(warningId);
+                        
+                        if (analyte) {
+                            const flag = validateResult(analyte, input.value, patient);
+                            warning.textContent = flag;
+                            warning.className = flag ? 'out-of-range' : 'normal-range';
+                            
+                            // Highlight row if out of range
+                            const row = input.closest('tr');
+                            if (flag === 'High') {
+                                row.classList.add('warning-high');
+                                row.classList.remove('warning-low');
+                            } else if (flag === 'Low') {
+                                row.classList.add('warning-low');
+                                row.classList.remove('warning-high');
+                            } else {
+                                row.classList.remove('warning-high', 'warning-low');
+                            }
+                        }
+                    });
+                });
+            });
+
+            resultsModal.style.display = 'flex';
+
+            // Action button handlers
+            validateAndSave.onclick = () => {
+                const { valid, results } = collectResults(patient, false);
+                if (!valid) return;
+                if (results.tests.length === 0) {
+                    alert('Please select at least one unsaved test particular to save.');
+                    return;
+                }
+                
+                if (saveResult(results)) {
+                    alert('All unsaved results saved successfully.');
+                    registeredTests.forEach(code => {
+                        const testParticular = resultsForm.querySelector(`[data-test-code="${code}"]`).parentElement;
+                        if (testParticular.querySelector(`[name="print_${code}"]`).checked && 
+                            !testParticular.querySelector('.save-particular-btn').disabled) {
+                            testParticular.querySelector('.particular-header').style.opacity = '0.5';
+                            testParticular.querySelectorAll('input:not([type="checkbox"]), select, textarea').forEach(el => el.disabled = true);
+                            testParticular.querySelector('.save-particular-btn').disabled = true;
+                        }
+                    });
+                } else {
+                    alert('Error saving results. Please try again.');
+                }
+            };
+
+            sendResults.onclick = () => {
+                const { valid, results } = collectResults(patient, false);
+                if (!valid) return;
+                if (results.tests.length === 0) {
+                    alert('Please select at least one unsaved test particular to send.');
+                    return;
+                }
+                
+                if (saveResult(results)) {
+                    alert('Results sent successfully.');
+                } else {
+                    alert('Error sending results. Please try again.');
+                }
+            };
+
+            printResults.onclick = () => printResultsAction(patient);
+            downloadPDF.onclick = () => downloadPDFAction(patient);
+        }
+
+        // Print results action
+        function printResultsAction(patient) {
+            const { valid, results } = collectResults(patient, true);
+            
+            if (!valid) return;
+            if (results.tests.length === 0) {
+                alert('Please select at least one test to print and ensure values are entered.');
+                return;
+            }
+
+            let printHTML = `
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+                    <div style="flex: 1;">
+                        <h1 style="margin: 0;">MediCare Diagnostic Laboratory</h1>
+                        <p style="margin: 5px 0;">Contact: lab@medicare.com | Phone: (123) 456-7890</p>
+                    </div>
+                    <div style="width: 100px; height: 100px; border: 2px solid #333; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                        LOGO
+                    </div>
+                </div>
+                <hr>
+                <div style="margin: 15px 0;">
+                    <p><strong>Patient Name:</strong> ${getDisplayName(patient)}</p>
+                    <p><strong>Patient ID:</strong> ${getPatientId(patient, 0)}</p>
+                    <p><strong>Age:</strong> ${getAgeText(patient)}</p>
+                    <p><strong>Gender:</strong> ${getSex(patient)}</p>
+                    <p><strong>Doctor:</strong> Dr. [Doctor Name]</p>
+                    <p><strong>Date Requested:</strong> ${new Date().toLocaleDateString()}</p>
+                    <p><strong>Date Sample Taken:</strong> ${new Date().toLocaleDateString()}</p>
+                    <p><strong>Date Printed:</strong> ${new Date().toLocaleString()}</p>
+                </div>
+                <hr>
+                <div class="watermark">Confidential</div>
+            `;
+
+            // Group tests by test code
+            const testsByTest = {};
+            results.tests.forEach(test => {
+                const testCode = test.testId.split('-')[0];
+                if (!testsByTest[testCode]) {
+                    testsByTest[testCode] = {
+                        name: loadTests().find(t => t.code === testCode)?.name || testCode,
+                        tests: []
+                    };
+                }
+                testsByTest[testCode].tests.push(test);
+            });
+
+            Object.keys(testsByTest).forEach(testCode => {
+                const testGroup = testsByTest[testCode];
+                printHTML += `
+                    <h3>${testGroup.name}</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Test ID</th>
+                                <th>Test Name</th>
+                                <th>Result</th>
+                                <th>Unit</th>
+                                <th>Reference Range</th>
+                                <th>Flag</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                testGroup.tests.forEach(test => {
+                    const testInfo = loadTests().find(t => t.code === testCode);
+                    const analyte = testInfo?.analytes.find(a => a.code === test.testCode);
+                    const range = getRange(analyte, patient);
+                    
+                    printHTML += `
+                        <tr>
+                            <td>${test.testId}</td>
+                            <td>${test.testName}</td>
+                            <td>${test.result}</td>
+                            <td>${test.unit || ''}</td>
+                            <td>${range.rangeText}</td>
+                            <td${test.outOfRange ? ' class="out-of-range"' : ''}>${test.outOfRange}</td>
+                        </tr>
+                    `;
+                });
+                
+                printHTML += '</tbody></table>';
+            });
+
+            const outOfRange = results.tests.filter(test => test.outOfRange);
+            if (outOfRange.length > 0) {
+                printHTML += `
+                    <h3>Out-of-Range Summary</h3>
+                    <p>${outOfRange.map(test => `${test.testName} (${test.outOfRange})`).join(', ')}</p>
+                `;
+            }
+
+            printHTML += `
+                <hr>
+                <p><em>Results should be interpreted by a qualified physician. Signature: ________________</em></p>
+            `;
+
+            printContent.innerHTML = printHTML;
+            printContent.style.display = 'block';
+            setTimeout(() => {
+                window.print();
+                printContent.style.display = 'none';
+            }, 100);
+        }
+
+        // Download PDF action
+        function downloadPDFAction(patient) {
+            const { valid, results } = collectResults(patient, true);
+            
+            if (!valid) return;
+            if (results.tests.length === 0) {
+                alert('Please select at least one test to export and ensure values are entered.');
+                return;
+            }
+
+            const doc = new jsPDF();
+            let y = 10;
+
+            // Header
+            doc.setFont('times', 'bold');
+            doc.setFontSize(16);
+            doc.text('MediCare Diagnostic Laboratory', 10, y);
+            doc.rect(170, 5, 30, 30);
+            doc.setFontSize(8);
+            doc.text('LOGO', 177, 22);
+            y += 10;
+            
+            doc.setFont('times', 'normal');
+            doc.setFontSize(12);
+            doc.text('Contact: lab@medicare.com | Phone: (123) 456-7890', 10, y);
+            y += 10;
+            doc.line(10, y, 200, y);
+            y += 7;
+
+            // Patient info
+            doc.setFontSize(11);
+            doc.text(`Patient Name: ${getDisplayName(patient)}`, 10, y);
+            y += 6;
+            doc.text(`Patient ID: ${getPatientId(patient, 0)}`, 10, y);
+            y += 6;
+            doc.text(`Age: ${getAgeText(patient)}`, 10, y);
+            doc.text(`Gender: ${getSex(patient)}`, 60, y);
+            y += 6;
+            doc.text(`Doctor: Dr. [Doctor Name]`, 10, y);
+            y += 6;
+            doc.text(`Date Requested: ${new Date().toLocaleDateString()}`, 10, y);
+            y += 6;
+            doc.text(`Date Sample Taken: ${new Date().toLocaleDateString()}`, 10, y);
+            y += 6;
+            doc.text(`Date Generated: ${new Date().toLocaleString()}`, 10, y);
+            y += 7;
+            doc.line(10, y, 200, y);
+            y += 10;
+
+            // Watermark
+            doc.setFontSize(40);
+            doc.setTextColor(200, 200, 200);
+            doc.text('Confidential', 100, 150, { angle: -45, align: 'center' });
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(12);
+
+            // Group tests by test code
+            const testsByTest = {};
+            results.tests.forEach(test => {
+                const testCode = test.testId.split('-')[0];
+                if (!testsByTest[testCode]) {
+                    testsByTest[testCode] = {
+                        name: loadTests().find(t => t.code === testCode)?.name || testCode,
+                        tests: []
+                    };
+                }
+                testsByTest[testCode].tests.push(test);
+            });
+
+            Object.keys(testsByTest).forEach((testCode, index) => {
+                const testGroup = testsByTest[testCode];
+                
+                if (index > 0 && y > 200) {
+                    doc.addPage();
+                    y = 10;
+                }
+
+                doc.setFont('times', 'bold');
+                doc.text(testGroup.name, 10, y);
+                y += 7;
+
+                const headers = ['Test ID', 'Test Name', 'Result', 'Unit', 'Range', 'Flag'];
+                const rows = testGroup.tests.map(test => {
+                    const testInfo = loadTests().find(t => t.code === testCode);
+                    const analyte = testInfo?.analytes.find(a => a.code === test.testCode);
+                    const range = getRange(analyte, patient);
+                    
+                    return [
+                        test.testId,
+                        test.testName,
+                        test.result.toString(),
+                        test.unit || '',
+                        range.rangeText,
+                        test.outOfRange
+                    ];
+                });
+
+                doc.autoTable({
+                    startY: y,
+                    head: [headers],
+                    body: rows,
+                    styles: { 
+                        font: 'times', 
+                        fontSize: 9, 
+                        cellPadding: 2, 
+                        textColor: [0, 0, 0],
+                        overflow: 'linebreak',
+                        cellWidth: 'wrap'
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 20 },
+                        1: { cellWidth: 45 },
+                        2: { cellWidth: 25 },
+                        3: { cellWidth: 15 },
+                        4: { cellWidth: 30 },
+                        5: { cellWidth: 20 }
+                    },
+                    headStyles: { fillColor: [200, 200, 200], textColor: [0, 0, 0] },
+                    didParseCell: (data) => {
+                        if (data.row.section === 'body' && data.column.index === headers.indexOf('Flag') && data.cell.text[0]) {
+                            data.cell.styles.textColor = [255, 0, 0];
+                            data.cell.styles.fontStyle = 'bold';
+                        }
+                    },
+                    margin: { left: 10, right: 10 }
+                });
+                
+                y = doc.lastAutoTable.finalY + 10;
+            });
+
+            // Out-of-range summary
+            const outOfRange = results.tests.filter(test => test.outOfRange);
+            if (outOfRange.length > 0) {
+                if (y > 240) {
+                    doc.addPage();
+                    y = 10;
+                }
+                doc.setFont('times', 'bold');
+                doc.text('Out-of-Range Summary', 10, y);
+                y += 7;
+                doc.setFont('times', 'normal');
+                const summaryText = outOfRange.map(test => `${test.testName} (${test.outOfRange})`).join(', ');
+                const splitText = doc.splitTextToSize(summaryText, 190);
+                doc.text(splitText, 10, y);
+                y += (splitText.length * 7) + 5;
+            }
+
+            // Footer
+            if (y > 260) {
+                doc.addPage();
+                y = 10;
+            }
+            doc.line(10, y, 200, y);
+            y += 7;
+            const footerText = doc.splitTextToSize('Results should be interpreted by a qualified physician. Signature: ________________', 190);
+            doc.text(footerText, 10, y);
+
+            doc.save(`Lab_Results_${getDisplayName(patient).replace(/\s+/g, '_')}_${getPatientId(patient, 0)}.pdf`);
+        }
+
+        // event delegation for table actions
+        tableBody.addEventListener('click', (e) => {
+            const enter = e.target.closest('.enter-btn');
+            const edit = e.target.closest('.edit-btn');
+            if (enter) {
+                const idx = Number(enter.dataset.idx);
+                const patients = loadPatients();
+                const patient = patients[idx];
+                if (!patient) { alert('Patient not found'); return; }
+                openTableResultsModal(patient);
+            } else if (edit) {
+                const idx = Number(edit.dataset.idx);
+                const patients = loadPatients();
+                const patient = patients[idx];
+                if (!patient) { alert('Patient not found'); return; }
+                openEditModal(patient, idx);
+            }
+        });
+
+        // edit form submit
+        editPatientForm.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const idx = Number(editPatientForm.dataset.idx);
+            const patients = loadPatients();
+            const p = patients[idx];
+            if (!p) return alert('Patient not found');
+            // parse name to first/last if possible
+            const full = editName.value.trim();
+            const parts = full.split(' ');
+            p.firstName = parts.shift() || '';
+            p.lastName = parts.join(' ') || '';
+            p.ageValue = editAge.value.trim();
+            p.ageUnit = ''; // free-form preserved in ageValue
+            p.gender = editSex.value;
+            p.registeredTests = editTests.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+            patients[idx] = p;
+            savePatients(patients);
+            renderPatients();
+            editModal.style.display = 'none';
+            editModal.setAttribute('aria-hidden','true');
+        });
+
+        closeEdit.onclick = cancelEdit.onclick = () => {
+            editModal.style.display = 'none';
+            editModal.setAttribute('aria-hidden','true');
+        };
+
+        // Results modal close handlers
+        closeResultsModal.addEventListener('click', () => {
+            resultsModal.style.display = 'none';
+        });
+
+        resultsModal.addEventListener('click', (e) => {
+            if (e.target === resultsModal) {
+                resultsModal.style.display = 'none';
+            }
+        });
+
+        // keep table in sync with storage events
+        window.addEventListener('storage', (ev) => {
+            if (!ev.key || ev.key === PATIENTS_KEY) renderPatients();
+        });
+
+        // initial render
+        renderPatients();
+    })();
+    </script>
+</body>
+</html>

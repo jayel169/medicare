@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>LIS — Lab Test Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Sidebar styles (copied from register) */
+        .global-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: linear-gradient(180deg,#0f172a,#0b1220); color: #fff; padding: 18px 12px; box-shadow: 2px 0 6px rgba(0,0,0,0.1); z-index: 1000; overflow-y: auto; }
+        .global-sidebar h3 { margin: 0 0 12px; font-size: 16px; color: #e6eef8; }
+        .global-sidebar nav ul { list-style: none; padding: 0; margin: 0; }
+        .global-sidebar nav a { display: block; color: #cbd5e1; padding: 8px 10px; border-radius: 6px; text-decoration: none; margin-bottom: 6px; font-size: 14px; }
+        .global-sidebar nav a:hover { background: rgba(255,255,255,0.04); color: #fff; }
+        .global-sidebar nav a.active { background: #2563eb; color: #fff; font-weight: 600; }
+        .sidebar-toggle { display: none; position: fixed; left: 8px; top: 8px; z-index: 1100; background: #2563eb; color: #fff; border: none; padding: 8px; border-radius: 6px; }
+        .page-content { margin-left: 240px; transition: margin 0.2s; padding: 28px; }
+        @media (max-width: 768px) { .global-sidebar { transform: translateX(-100%); transition: transform .22s ease; width: 80%; } .global-sidebar.open { transform: translateX(0); } .sidebar-toggle { display: block; } .page-content { margin-left: 0; } }
+        :root{--bg:#f5f7fb;--card:#fff;--accent:#3498db;--muted:#95a5a6;--danger:#e74c3c}
+        *{box-sizing:border-box;font-family:Segoe UI,Roboto,system-ui,Arial,sans-serif}
+        body{margin:0;background:var(--bg);color:#222}
+        .container{max-width:1180px;margin:28px auto;padding:20px}
+        header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+        header h1{font-size:20px;color:#123}
+        .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+        .controls input,.controls select{padding:8px;border-radius:6px;border:1px solid #ddd}
+        .actions{display:flex;gap:8px}
+        button{cursor:pointer;border:0;border-radius:6px;padding:8px 12px}
+        .btn-primary{background:var(--accent);color:#fff}
+        .btn-muted{background:var(--muted);color:#fff}
+        .btn-danger{background:var(--danger);color:#fff}
+        table{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+        thead th{background:#123a6b;color:#fff;padding:10px;text-align:left;font-weight:600}
+        tbody td{padding:10px;border-bottom:1px solid #f0f2f5}
+        .checkbox-select{width:36px;text-align:center}
+        .editable{cursor:text}
+        .modal, .overlay{display:none;position:fixed;inset:0;align-items:center;justify-content:center}
+        .overlay{background:rgba(0,0,0,.45);z-index:900}
+        .modal{z-index:1000;pointer-events:none}
+        .modal .panel{pointer-events:auto;background:var(--card);width:96%;max-width:880px;border-radius:8px;overflow:auto;max-height:90vh;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+        .panel-header{display:flex;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #eee}
+        .panel-body{padding:14px 18px}
+        .panel-footer{padding:12px 18px;border-top:1px solid #eee;text-align:right}
+        .form-row{display:flex;gap:10px;flex-wrap:wrap}
+        .form-group{flex:1;min-width:160px;margin-bottom:10px}
+        label{display:block;font-size:13px;color:#34495e;margin-bottom:6px}
+        input[type=text],input[type=number],select,textarea{width:100%;padding:8px;border:1px solid #ddd;border-radius:6px}
+        textarea{min-height:70px}
+        .dynamic-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+        .analyte{border:1px solid #eee;padding:10px;border-radius:6px;background:#fafafa;position:relative}
+        .analyte .remove{position:absolute;right:8px;top:8px;background:transparent;border:0;color:#999;font-size:16px;cursor:pointer}
+        .small{font-size:12px;color:#666}
+        .hidden{display:none}
+        .muted{color:#666;font-size:13px}
+        @media(max-width:700px){.form-row{flex-direction:column}}
+    </style>
+</head>
+<body>
+    <button class="sidebar-toggle" aria-label="Toggle menu">☰</button>
+    <aside class="global-sidebar" id="globalSidebar" aria-label="Main navigation">
+        <h3>MediCare</h3>
+        <nav>
+            <ul>
+                <li><a href="register.html">Register Patient</a></li>
+                <li><a href="new-lab-order.html">Lab Tests</a></li>
+                <li><a href="enter-result.html">Patients / Enter Results</a></li>
+                <li><a href="registered.html">Registered Patients</a></li>
+                <li><a href="login.html">Logout</a></li>
+            </ul>
+        </nav>
+    </aside>
+    <div class="page-content">
+        <div class="container">
+        <header>
+            <h1><i class="fas fa-flask"></i> Lab Test Management</h1>
+            <div class="actions">
+                <button class="btn-muted" id="reportBtn"><i class="fas fa-file-export"></i> Report</button>
+                <button class="btn-muted" id="auditBtn"><i class="fas fa-history"></i> Audit</button>
+                <button class="btn-primary" id="addTestBtn"><i class="fas fa-plus"></i> Add Test</button>
+            </div>
+        </header>
+
+        <div class="controls">
+            <input id="search" placeholder="Search by name, code, id" />
+            <select id="filterCategory"><option value="">All categories</option></select>
+            <select id="filterType"><option value="">All types</option><option>Quantitative</option><option>Qualitative</option><option>Semi-Quantitative</option></select>
+            <select id="filterStatus"><option value="">All statuses</option><option>Active</option><option>Inactive</option></select>
+            <select id="sortBy"><option value="">Sort</option><option value="name">Name ↑</option><option value="name_desc">Name ↓</option><option value="price">Price ↑</option><option value="price_desc">Price ↓</option></select>
+            <div style="margin-left:auto;display:flex;gap:8px">
+                <button class="btn-muted" id="selectAllBtn">Select All</button>
+                <button class="btn-danger" id="bulkDeleteBtn" disabled><i class="fas fa-trash"></i> Delete</button>
+            </div>
+        </div>
+
+        <table aria-label="Tests table">
+            <thead>
+                <tr>
+                    <th class="checkbox-select"><input id="selectAll" type="checkbox"></th>
+                    <th>Test ID</th>
+                    <th>Test Name</th>
+                    <th>Code</th>
+                    <th>Price</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th style="width:160px">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="testsBody"></tbody>
+        </table>
+
+        <div style="margin-top:12px;text-align:center" id="pager" class="muted"></div>
+    </div>
+
+    <!-- overlay + modals -->
+    <div id="overlay" class="overlay hidden"></div>
+
+    <div id="testModal" class="modal hidden" aria-hidden="true">
+        <div class="panel">
+            <div class="panel-header">
+                <strong id="modalTitle">Add Test</strong>
+                <div><button id="closeModal" title="Close" class="muted">✕</button></div>
+            </div>
+            <form id="testForm">
+                <div class="panel-body">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Test ID</label>
+                            <input id="testId" readonly />
+                        </div>
+                        <div class="form-group">
+                            <label>Test Name *</label>
+                            <input id="testName" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Test Code *</label>
+                            <input id="testCode" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Price (GHS) *</label>
+                            <input id="price" type="number" min="0" step="0.01" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Type *</label>
+                            <select id="testType" required>
+                                <option value="Quantitative">Quantitative</option>
+                                <option value="Qualitative">Qualitative</option>
+                                <option value="Semi-Quantitative">Semi-Quantitative</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Status *</label>
+                            <select id="status" required><option>Active</option><option>Inactive</option></select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group" style="flex:2">
+                            <label>Category</label>
+                            <select id="category"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Sample Type</label>
+                            <select id="sampleType"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Methodology</label>
+                            <input id="methodology" />
+                        </div>
+                        <div class="form-group">
+                            <label>Turnaround</label>
+                            <input id="turnaround" />
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div style="flex:1">
+                            <label>Description</label>
+                            <textarea id="description"></textarea>
+                        </div>
+                        <div style="flex:1">
+                            <label>Note</label>
+                            <textarea id="note"></textarea>
+                        </div>
+                    </div>
+
+                    <hr />
+
+                    <div>
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <strong>Analytes (sub-tests)</strong>
+                            <button type="button" class="btn-primary" id="addAnalyteBtn"><i class="fas fa-plus"></i> Add Analyte</button>
+                        </div>
+                        <div id="analytesList" class="dynamic-list"></div>
+                        <p class="small muted">Save each analyte (Save Analyte). When all analytes are saved the Save Test button becomes active.</p>
+                    </div>
+                </div>
+
+                <div class="panel-footer">
+                    <button type="button" class="btn-muted" id="cancelBtn">Cancel</button>
+                    <button type="submit" class="btn-primary" id="saveTestBtn" disabled>Save Test</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- confirm modal -->
+    <div id="confirmModal" class="modal hidden" aria-hidden="true">
+        <div class="panel" style="max-width:420px">
+            <div class="panel-header"><strong>Confirm</strong><button class="muted" id="closeConfirm">✕</button></div>
+            <div class="panel-body">
+                <p id="confirmText">Are you sure?</p>
+            </div>
+            <div class="panel-footer">
+                <button id="confirmNo" class="btn-muted">No</button>
+                <button id="confirmYes" class="btn-danger">Yes, delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- simple report / audit drawers (minimal) -->
+    <div id="reportModal" class="modal hidden" aria-hidden="true">
+        <div class="panel" style="max-width:680px">
+            <div class="panel-header"><strong>Report</strong><button class="muted" id="closeReport">✕</button></div>
+            <div class="panel-body">
+                <p><strong>Total tests:</strong> <span id="repTotal">0</span></p>
+                <p><strong>Average price:</strong> ₵<span id="repAvg">0.00</span></p>
+                <p><strong>Total revenue potential:</strong> ₵<span id="repTot">0.00</span></p>
+                <button id="exportReport" class="btn-primary">Export CSV</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="auditModal" class="modal hidden" aria-hidden="true">
+        <div class="panel" style="max-width:760px">
+            <div class="panel-header"><strong>Audit</strong><button class="muted" id="closeAudit">✕</button></div>
+            <div class="panel-body">
+                <table style="width:100%"><thead><tr><th>Test</th><th>Action</th><th>User</th><th>Time</th><th>Details</th></tr></thead><tbody id="auditBody"></tbody></table>
+                <button id="exportAudit" class="btn-primary" style="margin-top:10px">Export CSV</button>
+            </div>
+        </div>
+    </div>
+    </div> <!-- /page-content -->
+
+    <script>
+        // mark active nav and toggle
+        (function () {
+            const sidebar = document.getElementById('globalSidebar');
+            const links = sidebar.querySelectorAll('a');
+            const current = location.pathname.split('/').pop() || 'index.html';
+            links.forEach(a => { const href = a.getAttribute('href'); if (href && (current === href || location.href.includes(href))) a.classList.add('active'); });
+            const toggle = document.querySelector('.sidebar-toggle');
+            toggle && toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+            document.addEventListener('click', (e) => {
+                if (window.innerWidth <= 768 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && !toggle.contains(e.target)) {
+                    sidebar.classList.remove('open');
+                }
+            });
+        })();
+
+    (function () {
+        const KEYS = { TESTS: 'lis_tests', AUDIT: 'lis_audit_logs', CONFIG: 'lis_config' };
+
+        // minimal default config & sample tests
+        const defaultConfig = {
+            categories: ['Chemistry','Hematology','Microbiology','Immunology','Endocrinology'],
+            sampleTypes: ['Serum','Plasma','Whole Blood','Urine']
+        };
+
+        const sampleTests = [
+            { id: genId(), name:'Lipid Profile', code:'LIPID', price:220, testType:'Quantitative', status:'Active', category:'Chemistry', sampleType:'Serum', methodology:'Auto-chem', turnaround:'24h',
+                description:'Lipid panel', analytes: [
+                    { code:'LIPID-1', name:'Total Cholesterol', unit:'mg/dL', precision:0, ref:{min:125,max:200,unit:'mg/dL',sex:'Both',age:'Adult'} },
+                    { code:'LIPID-2', name:'HDL', unit:'mg/dL', precision:0, ref:{min:40,max:60,unit:'mg/dL',sex:'Both',age:'Adult'} }
+                ]},
+            { id: genId(), name:'HbA1c', code:'HBA1C', price:180, testType:'Quantitative', status:'Active', category:'Chemistry', sampleType:'Whole Blood', methodology:'HPLC', turnaround:'24h',
+                analytes:[ { code:'HBA1C-1', name:'HbA1c', unit:'%', precision:1, ref:{min:4,max:5.6,unit:'%',sex:'Both',age:'Adult'} } ] },
+            { id: genId(), name:'CBC', code:'CBC', price:200, testType:'Quantitative', status:'Active', category:'Hematology', sampleType:'Whole Blood', methodology:'Auto-Hemo', turnaround:'24h',
+                analytes:[
+                    { code:'CBC-1', name:'WBC', unit:'10^9/L', precision:1, ref:{min:4,max:11,unit:'10^9/L',sex:'Both',age:'Adult'} },
+                    { code:'CBC-2', name:'HGB', unit:'g/dL', precision:1, ref:{min:12,max:17.5,unit:'g/dL',sex:'Both',age:'Adult'} }
+                ] }
+        ];
+
+        // state
+        let tests = [];
+        let audit = [];
+        let config = {...defaultConfig};
+        let tempAnalytes = []; // for modal
+        let editingId = null;
+        let confirmAction = null;
+        let confirmPayload = null;
+
+        // helpers
+        function genId(){ return 'T' + Date.now().toString(36).slice(-8) + Math.floor(Math.random()*900).toString().padStart(3,'0'); }
+        function saveAll(){ localStorage.setItem(KEYS.TESTS, JSON.stringify(tests)); localStorage.setItem(KEYS.AUDIT, JSON.stringify(audit)); localStorage.setItem(KEYS.CONFIG, JSON.stringify(config)); }
+        function loadAll(){
+            try {
+                tests = JSON.parse(localStorage.getItem(KEYS.TESTS)) || [];
+                audit = JSON.parse(localStorage.getItem(KEYS.AUDIT)) || [];
+                const cfg = JSON.parse(localStorage.getItem(KEYS.CONFIG));
+                if (cfg) config = cfg;
+            } catch(e){ console.error(e); }
+            if (!tests.length) { tests = sampleTests.slice(); logAudit('Initialized','-','Loaded sample tests'); saveAll(); }
+        }
+        function logAudit(action, testId, details){
+            audit.unshift({ testId: testId || '', action, user: 'Admin', time: new Date().toISOString(), details });
+            saveAll();
+        }
+
+        // DOM helpers
+        const $ = id => document.getElementById(id);
+
+        // renderers
+        function populateFilters(){
+            const cat = $('filterCategory'); cat.innerHTML = '<option value="">All categories</option>'; config.categories.forEach(c => cat.innerHTML += `<option>${c}</option>`);
+            const cat2 = $('category'); cat2.innerHTML = ''; config.categories.forEach(c => cat2.innerHTML += `<option>${c}</option>`);
+            const st = $('sampleType'); st.innerHTML = ''; config.sampleTypes.forEach(s => st.innerHTML += `<option>${s}</option>`);
+        }
+
+        function renderTable(){
+            const tbody = $('testsBody'); tbody.innerHTML = '';
+            const q = $('search').value.trim().toLowerCase();
+            const typeF = $('filterType').value;
+            const catF = $('filterCategory').value;
+            const statusF = $('filterStatus').value;
+            let list = tests.filter(t => {
+                if (q && !(`${t.name} ${t.code} ${t.id}`.toLowerCase().includes(q))) return false;
+                if (typeF && t.testType !== typeF) return false;
+                if (catF && t.category !== catF) return false;
+                if (statusF && t.status !== statusF) return false;
+                return true;
+            });
+
+            const sort = $('sortBy').value;
+            if (sort === 'name') list.sort((a,b)=>a.name.localeCompare(b.name));
+            if (sort === 'name_desc') list.sort((a,b)=>b.name.localeCompare(a.name));
+            if (sort === 'price') list.sort((a,b)=> (a.price||0)-(b.price||0));
+            if (sort === 'price_desc') list.sort((a,b)=> (b.price||0)-(a.price||0));
+
+            list.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="checkbox-select"><input type="checkbox" class="sel" data-id="${t.id}"></td>
+                    <td>${t.id}</td>
+                    <td class="editable">${escapeHtml(t.name)}</td>
+                    <td>${escapeHtml(t.code)}</td>
+                    <td>₵${Number(t.price||0).toFixed(2)}</td>
+                    <td>${escapeHtml(t.testType)}</td>
+                    <td>${escapeHtml(t.status)}</td>
+                    <td>
+                        <div style="display:flex;gap:6px">
+                            <button class="btn-primary small" data-action="edit" data-id="${t.id}" title="Edit"><i class="fas fa-edit"></i></button>
+                            <button class="btn-muted small" data-action="dup" data-id="${t.id}" title="Duplicate"><i class="fas fa-copy"></i></button>
+                            <button class="btn-danger small" data-action="del" data-id="${t.id}" title="Delete"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </td>`;
+                tbody.appendChild(tr);
+
+                // details row
+                const details = document.createElement('tr');
+                details.innerHTML = `<td colspan="8" class="muted small">Category: ${escapeHtml(t.category||'N/A')} • Sample: ${escapeHtml(t.sampleType||'N/A')} • Method: ${escapeHtml(t.methodology||'')} • Analytes: ${t.analytes?.length||0}</td>`;
+                tbody.appendChild(details);
+            });
+
+            // pager simple
+            $('pager').textContent = `Showing ${list.length} tests`;
+            // wire checkbox listeners
+            document.querySelectorAll('.sel').forEach(cb => cb.addEventListener('change', updateBulkState));
+            $('selectAll').checked = false;
+            updateBulkState();
+        }
+
+        function escapeHtml(s=''){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+        // bulk actions state
+        function updateBulkState(){
+            const selected = Array.from(document.querySelectorAll('.sel:checked')).map(n=>n.dataset.id);
+            $('bulkDeleteBtn').disabled = selected.length === 0;
+        }
+
+        // modal utilities
+        function showModal(id){
+            $('overlay').classList.remove('hidden');
+            $(id).classList.remove('hidden');
+            $(id).style.display = 'flex';
+            $('overlay').style.display = 'block';
+        }
+        function hideModal(id){
+            $(id).classList.add('hidden');
+            $(id).style.display = '';
+            $('overlay').classList.add('hidden');
+            $('overlay').style.display = '';
+        }
+
+        // test modal management
+        function openTestModal(testId=null){
+            editingId = testId;
+            tempAnalytes = [];
+            $('analytesList').innerHTML = '';
+            if (testId){
+                const t = tests.find(x=>x.id===testId);
+                if (!t) return;
+                $('modalTitle').textContent = 'Edit Test';
+                $('testId').value = t.id;
+                $('testName').value = t.name;
+                $('testCode').value = t.code;
+                $('price').value = t.price;
+                $('testType').value = t.testType;
+                $('status').value = t.status;
+                $('category').value = t.category || '';
+                $('sampleType').value = t.sampleType || '';
+                $('methodology').value = t.methodology || '';
+                $('turnaround').value = t.turnaround || '';
+                $('description').value = t.description || '';
+                $('note').value = t.note || '';
+                // populate analytes and mark saved
+                (t.analytes||[]).forEach(a=>{
+                    tempAnalytes.push({...a});
+                    appendAnalyteElement(a,true);
+                });
+            } else {
+                $('modalTitle').textContent = 'Add Test';
+                $('testId').value = genId();
+                $('testName').value = '';
+                $('testCode').value = '';
+                $('price').value = '';
+                $('testType').value = 'Quantitative';
+                $('status').value = 'Active';
+                $('category').value = config.categories[0] || '';
+                $('sampleType').value = config.sampleTypes[0] || '';
+                $('methodology').value = '';
+                $('turnaround').value = '';
+                $('description').value = '';
+                $('note').value = '';
+            }
+            updateSaveTestBtn();
+            showModal('testModal');
+        }
+
+        // analyte element creation
+        function appendAnalyteElement(analyte = null, saved=false){
+            const id = 'a' + Math.random().toString(36).slice(2,9);
+            const wrap = document.createElement('div');
+            wrap.className = 'analyte';
+            wrap.dataset.saved = saved ? '1' : '0';
+            wrap.innerHTML = `
+                <button class="remove" title="Remove">×</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <div style="flex:1">
+                        <label class="small">Code</label>
+                        <input type="text" name="code" value="${analyte?.code||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="flex:2">
+                        <label class="small">Name</label>
+                        <input type="text" name="name" value="${analyte?.name||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="width:120px">
+                        <label class="small">Unit</label>
+                        <input type="text" name="unit" value="${analyte?.unit||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="width:120px">
+                        <label class="small">Precision</label>
+                        <input type="number" name="precision" value="${Number(analyte?.precision||0)}" min="0" ${saved?'readonly':''}>
+                    </div>
+                    <div style="width:120px">
+                        <label class="small">Reportable</label>
+                        <select name="reportable" ${saved?'disabled':''}><option value="1"${analyte?.reportable?' selected':''}>Yes</option><option value="0"${!analyte?.reportable?' selected':''}>No</option></select>
+                    </div>
+                </div>
+                <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+                    <div style="flex:1">
+                        <label class="small">Ref min</label><input type="number" step="any" name="refMin" value="${analyte?.ref?.min||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="flex:1">
+                        <label class="small">Ref max</label><input type="number" step="any" name="refMax" value="${analyte?.ref?.max||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="flex:1">
+                        <label class="small">Ref unit</label><input type="text" name="refUnit" value="${analyte?.ref?.unit||''}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="flex:1">
+                        <label class="small">Sex</label><input type="text" name="refSex" value="${analyte?.ref?.sex||'Both'}" ${saved?'readonly':''}>
+                    </div>
+                    <div style="flex:1">
+                        <label class="small">Age</label><input type="text" name="refAge" value="${analyte?.ref?.age||'Adult'}" ${saved?'readonly':''}>
+                    </div>
+                </div>
+                <div style="margin-top:8px">
+                    <button type="button" class="btn-primary saveAnalyteBtn" ${saved?'disabled':''}>Save Analyte</button>
+                </div>
+            `;
+            // events
+            wrap.querySelector('.remove').addEventListener('click', ()=> {
+                // remove from tempAnalytes if present and element
+                const name = wrap.querySelector('input[name=name]').value;
+                tempAnalytes = tempAnalytes.filter(a=>a.name !== name || a.code !== wrap.querySelector('input[name=code]').value);
+                wrap.remove();
+                updateSaveTestBtn();
+            });
+            wrap.querySelector('.saveAnalyteBtn').addEventListener('click', ()=>{
+                const obj = readAnalyteFromElement(wrap);
+                if (!obj.name) return alert('Analyte name required');
+                // ensure unique by code within tempAnalytes
+                const existsIdx = tempAnalytes.findIndex(a=>a.code === obj.code);
+                if (existsIdx >= 0) tempAnalytes[existsIdx] = obj; else tempAnalytes.push(obj);
+                wrap.dataset.saved = '1';
+                // disable inputs
+                wrap.querySelectorAll('input,select,button.saveAnalyteBtn').forEach(el=>{
+                    if (el.classList && el.classList.contains('saveAnalyteBtn')) el.disabled = true; else el.disabled = true;
+                });
+                updateSaveTestBtn();
+            });
+            $('analytesList').appendChild(wrap);
+            return wrap;
+        }
+
+        function readAnalyteFromElement(el){
+            return {
+                code: el.querySelector('input[name=code]').value.trim() || genAnalyteCode($('testCode').value||'TEST', $('analytesList').children.length),
+                name: el.querySelector('input[name=name]').value.trim(),
+                unit: el.querySelector('input[name=unit]').value.trim(),
+                precision: parseInt(el.querySelector('input[name=precision]').value) || 0,
+                reportable: el.querySelector('select[name=reportable]').value === '1',
+                ref: {
+                    min: parseFloat(el.querySelector('input[name=refMin]').value) || null,
+                    max: parseFloat(el.querySelector('input[name=refMax]').value) || null,
+                    unit: el.querySelector('input[name=refUnit]').value.trim(),
+                    sex: el.querySelector('input[name=refSex]').value.trim(),
+                    age: el.querySelector('input[name=refAge]').value.trim()
+                }
+            };
+        }
+
+        function genAnalyteCode(testCode, idx){ return (testCode||'TEST').replace(/\s+/g,'').toUpperCase() + '-' + (idx+1); }
+
+        function updateSaveTestBtn(){
+            const allSaved = Array.from($('analytesList').children).every(n => n.dataset.saved === '1');
+            $('saveTestBtn').disabled = !allSaved;
+        }
+
+        // form submit
+        function saveTest(e){
+            e.preventDefault();
+            const id = $('testId').value;
+            const data = {
+                id,
+                name: $('testName').value.trim(),
+                code: $('testCode').value.trim(),
+                price: parseFloat($('price').value) || 0,
+                testType: $('testType').value,
+                status: $('status').value,
+                category: $('category').value,
+                sampleType: $('sampleType').value,
+                methodology: $('methodology').value,
+                turnaround: $('turnaround').value,
+                description: $('description').value,
+                note: $('note').value,
+                analytes: tempAnalytes.map(a=>({...a}))
+            };
+            if (!data.name || !data.code) { alert('Name and code required'); return; }
+            if (editingId){
+                const idx = tests.findIndex(t=>t.id===editingId);
+                if (idx>=0) { tests[idx] = data; logAudit('Edited', data.id, `Edited ${data.name}`); }
+            } else {
+                tests.push(data); logAudit('Added', data.id, `Added ${data.name}`); 
+            }
+            saveAll(); renderTable(); hideModal('testModal');
+        }
+
+        // edit / duplicate / delete handlers
+        function onTableClick(e){
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            if (action === 'edit'){
+                openTestForEdit(id);
+            } else if (action === 'dup'){
+                duplicateTest(id);
+            } else if (action === 'del'){
+                confirmAction = 'delete'; confirmPayload = id;
+                $('confirmText').textContent = 'Delete selected test?';
+                showModal('confirmModal');
+            }
+        }
+
+        function openTestForEdit(id){
+            const t = tests.find(x=>x.id===id);
+            if (!t) return;
+            editingId = id;
+            tempAnalytes = JSON.parse(JSON.stringify(t.analytes||[]));
+            $('analytesList').innerHTML = '';
+            tempAnalytes.forEach(a=>appendAnalyteElement(a,true));
+            $('testId').value = t.id;
+            $('testName').value = t.name;
+            $('testCode').value = t.code;
+            $('price').value = t.price;
+            $('testType').value = t.testType;
+            $('status').value = t.status;
+            $('category').value = t.category;
+            $('sampleType').value = t.sampleType;
+            $('methodology').value = t.methodology;
+            $('turnaround').value = t.turnaround;
+            $('description').value = t.description;
+            $('note').value = t.note;
+            updateSaveTestBtn();
+            $('modalTitle').textContent = 'Edit Test';
+            showModal('testModal');
+        }
+
+        function duplicateTest(id){
+            const t = tests.find(x=>x.id===id);
+            if (!t) return;
+            const copy = JSON.parse(JSON.stringify(t));
+            copy.id = genId();
+            copy.code = copy.code + '_COPY';
+            copy.analytes = (copy.analytes || []).map((a,i)=>({...a, code: genAnalyteCode(copy.code,i)}));
+            tests.push(copy);
+            logAudit('Duplicated', copy.id, `Duplicated ${t.name}`);
+            saveAll(); renderTable();
+        }
+
+        // confirm modal actions
+        function confirmYes(){
+            hideModal('confirmModal');
+            if (confirmAction === 'delete'){
+                const id = confirmPayload;
+                const t = tests.find(x=>x.id===id);
+                tests = tests.filter(x=>x.id!==id);
+                logAudit('Deleted', id, `Deleted ${t?.name||id}`);
+                saveAll(); renderTable();
+            } else if (confirmAction === 'bulkDelete'){
+                const ids = confirmPayload || [];
+                ids.forEach(id => {
+                    const t = tests.find(x=>x.id===id);
+                    logAudit('Deleted', id, `Deleted ${t?.name||id}`);
+                    tests = tests.filter(x=>x.id!==id);
+                });
+                saveAll(); renderTable();
+            }
+            confirmAction = null; confirmPayload = null;
+        }
+
+        function exportCSVReport(){
+            const list = tests || [];
+            let csv = 'ID,Name,Code,Price,Type,Status,Category,Analytes\n';
+            list.forEach(t=>{
+                csv += `"${t.id}","${t.name.replace(/"/g,'""')}","${t.code}",${t.price || 0},"${t.testType}","${t.status}","${t.category}","${(t.analytes||[]).length}"\n`;
+            });
+            downloadBlob(csv,'tests_report.csv','text/csv');
+        }
+
+        function downloadBlob(content, filename, mime='text/plain'){
+            const blob = new Blob([content], {type:mime});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        }
+
+        function exportAuditCSV(){
+            let csv = 'TestID,Action,User,Time,Details\n';
+            audit.forEach(r => { csv += `"${r.testId}","${r.action}","${r.user}","${r.time}","${(r.details||'').replace(/"/g,'""')}"\n`; });
+            downloadBlob(csv,'audit.csv','text/csv');
+        }
+
+        // attach events
+        function attach(){
+            // top controls
+            $('addTestBtn').addEventListener('click', ()=>{ editingId = null; tempAnalytes = []; $('analytesList').innerHTML=''; openTestModal(null); });
+            $('cancelBtn').addEventListener('click', ()=> hideModal('testModal'));
+            $('closeModal').addEventListener('click', ()=> hideModal('testModal'));
+            $('testForm').addEventListener('submit', saveTest);
+            $('addAnalyteBtn').addEventListener('click', ()=> {
+                appendAnalyteElement(null,false);
+                updateSaveTestBtn();
+            });
+
+            document.getElementById('testsBody').addEventListener('click', onTableClick);
+            $('selectAll').addEventListener('change', ()=> {
+                document.querySelectorAll('.sel').forEach(cb => cb.checked = $('selectAll').checked);
+                updateBulkState();
+            });
+            $('selectAllBtn').addEventListener('click', ()=> {
+                const all = Array.from(document.querySelectorAll('.sel'));
+                const anyUnchecked = all.some(cb=>!cb.checked);
+                all.forEach(cb=>cb.checked = anyUnchecked);
+                updateBulkState();
+            });
+            $('bulkDeleteBtn').addEventListener('click', ()=> {
+                const sel = Array.from(document.querySelectorAll('.sel:checked')).map(n=>n.dataset.id);
+                if (!sel.length) return;
+                confirmAction = 'bulkDelete';
+                confirmPayload = sel;
+                $('confirmText').textContent = `Delete ${sel.length} selected tests?`;
+                showModal('confirmModal');
+            });
+
+            // confirm modal
+            $('confirmYes').addEventListener('click', confirmYes);
+            $('confirmNo').addEventListener('click', ()=> hideModal('confirmModal'));
+            $('closeConfirm').addEventListener('click', ()=> hideModal('confirmModal'));
+
+            // filters
+            ['search','filterCategory','filterType','filterStatus','sortBy'].forEach(id=>{
+                $(id).addEventListener('input', renderTable);
+                $(id).addEventListener('change', renderTable);
+            });
+
+            // report / audit
+            $('reportBtn').addEventListener('click', ()=> {
+                const total = tests.length;
+                const avg = (tests.reduce((s,t)=>s+(t.price||0),0)/(tests.length||1)).toFixed(2);
+                const tot = tests.reduce((s,t)=>s+(t.price||0),0).toFixed(2);
+                $('repTotal').textContent = total;
+                $('repAvg').textContent = avg;
+                $('repTot').textContent = tot;
+                showModal('reportModal');
+            });
+            $('closeReport').addEventListener('click', ()=> hideModal('reportModal'));
+            $('exportReport').addEventListener('click', exportCSVReport);
+
+            $('auditBtn').addEventListener('click', ()=> {
+                const tbody = $('auditBody'); tbody.innerHTML = '';
+                audit.forEach(r=>{
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${escapeHtml(r.testId)}</td><td>${escapeHtml(r.action)}</td><td>${escapeHtml(r.user)}</td><td>${new Date(r.time).toLocaleString()}</td><td>${escapeHtml(r.details||'')}</td>`;
+                    tbody.appendChild(tr);
+                });
+                showModal('auditModal');
+            });
+            $('closeAudit').addEventListener('click', ()=> hideModal('auditModal'));
+            $('exportAudit').addEventListener('click', exportAuditCSV);
+
+            // overlay click to close modals
+            $('overlay').addEventListener('click', ()=> {
+                document.querySelectorAll('.modal').forEach(m=>hideModal(m.id));
+            });
+        }
+
+        // utility to read analytes from DOM into tempAnalytes (when saving test)
+        // ensure analytes that were saved are present in tempAnalytes; if user added new items but didn't press Save Analyte, prevent saving
+        function collectAnalytesFromDom(){
+            const nodes = Array.from($('analytesList').children);
+            const missingUnsaved = nodes.some(n=>n.dataset.saved !== '1');
+            if (missingUnsaved) {
+                // try to auto-save if fields filled
+                const unsaved = nodes.filter(n=>n.dataset.saved !== '1');
+                for (const n of unsaved){
+                    const obj = readAnalyteFromElement(n);
+                    if (!obj.name) return { ok:false, message:'All analytes must have a name (save each analyte).' };
+                    tempAnalytes.push(obj);
+                    n.dataset.saved = '1';
+                    n.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);
+                }
+            }
+            return { ok:true };
+        }
+
+        // init
+        loadAll();
+        populateFilters();
+        renderTable();
+        attach();
+
+        // helper exposed to global for debugging
+        window.LIS = { loadAll, saveAll, tests, audit, config };
+
+    })();
+    </script>
+</body>
+</html>
